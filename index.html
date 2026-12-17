@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>오늘의 대화 · Today Talk</title>
+<meta name="description" content="매일 하나씩, 가까운 사람과 나눌 대화 질문" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --card: #ffffff;
+    --ink: #1f1d1a;
+    --muted: #7a746b;
+    --line: #e6e0d6;
+    --accent: #d9623b;
+    --accent-soft: #fbe9e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171614;
+      --card: #211f1c;
+      --ink: #f1ede6;
+      --muted: #a39c91;
+      --line: #34312c;
+      --accent: #f07a52;
+      --accent-soft: #3a2620;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  main { width: 100%; max-width: 560px; padding: 32px 20px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+  .date { color: var(--muted); font-size: 14px; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; color: var(--ink);
+    padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    padding: 28px 24px; min-height: 220px; display: flex; flex-direction: column;
+  }
+  .tag {
+    align-self: flex-start; font-size: 12px; font-weight: 600; color: var(--accent);
+    background: var(--accent-soft); padding: 4px 10px; border-radius: 999px;
+  }
+  .question {
+    font-size: 24px; line-height: 1.45; font-weight: 700; letter-spacing: -0.02em;
+    margin: 18px 0 0; flex: 1; word-break: keep-all;
+  }
+  .label { color: var(--muted); font-size: 13px; margin-top: 18px; }
+
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    flex: 1; padding: 13px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:active { transform: scale(0.98); }
+
+  textarea {
+    width: 100%; margin-top: 20px; min-height: 110px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+    background: var(--card); color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5;
+  }
+  textarea:focus, .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .save-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; color: var(--muted); font-size: 13px; }
+
+  h2 { font-size: 16px; margin: 36px 0 12px; }
+  .history { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .history li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .history .q { font-weight: 600; font-size: 14px; }
+  .history .a { color: var(--muted); font-size: 14px; margin-top: 6px; white-space: pre-wrap; }
+  .history .d { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px;
+    font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>💬 오늘의 대화</h1>
+    <span class="date" id="date"></span>
+  </header>
+
+  <div class="chips" id="chips" role="group" aria-label="주제"></div>
+
+  <section class="card" aria-live="polite">
+    <span class="tag" id="tag"></span>
+    <p class="question" id="question"></p>
+    <span class="label" id="label">오늘의 질문</span>
+  </section>
+
+  <div class="actions">
+    <button class="btn" id="today">오늘 질문</button>
+    <button class="btn" id="next">다른 질문</button>
+    <button class="btn primary" id="share">공유하기</button>
+  </div>
+
+  <textarea id="answer" placeholder="나의 대답을 적어보세요. 이 기기에만 저장돼요."></textarea>
+  <div class="save-row">
+    <span id="saved"></span>
+    <button class="btn" id="save" style="flex:0 0 auto;padding:9px 16px">저장</button>
+  </div>
+
+  <h2>지난 대답</h2>
+  <ul class="history" id="history"></ul>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const QUESTIONS = {
+  "일상": [
+    "오늘 하루 중 가장 좋았던 순간은 언제였어?",
+    "요즘 가장 자주 듣는 노래는 뭐야?",
+    "이번 주에 나를 웃게 만든 일이 있었어?",
+    "지금 당장 먹고 싶은 음식 하나만 고른다면?",
+    "최근에 새로 알게 된 사실 중 신기했던 건?",
+    "요즘 빠져 있는 취미나 관심사가 있어?",
+    "아침형 인간이야, 저녁형 인간이야? 왜 그렇게 생각해?",
+    "주말 하루가 완전히 자유라면 뭘 하고 싶어?",
+  ],
+  "추억": [
+    "어릴 때 가장 좋아했던 놀이는 뭐였어?",
+    "지금까지 갔던 여행 중 가장 기억에 남는 곳은?",
+    "학창 시절 가장 고마웠던 선생님이나 친구가 있어?",
+    "처음으로 내 돈으로 산 물건 기억나?",
+    "다시 돌아가 보고 싶은 하루가 있다면 언제야?",
+    "어릴 때 꿈은 뭐였어? 지금과 얼마나 달라?",
+    "가족과 함께한 순간 중 가장 따뜻했던 기억은?",
+  ],
+  "마음": [
+    "요즘 나를 가장 힘들게 하는 건 뭐야?",
+    "최근에 스스로가 자랑스러웠던 적이 있어?",
+    "지쳤을 때 나를 회복시켜 주는 건 뭐야?",
+    "누군가에게 들었던 말 중 오래 남아 있는 말은?",
+    "요즘 마음속에 가장 크게 자리한 고민은?",
+    "나에게 '쉼'이란 어떤 모습이야?",
+    "고맙다고 말하지 못한 사람이 있어?",
+  ],
+  "상상": [
+    "하루 동안 투명인간이 된다면 뭘 할 거야?",
+    "10년 뒤의 나에게 한마디 한다면?",
+    "어떤 시대로든 시간여행을 갈 수 있다면 언제로 갈래?",
+    "동물 하나와 대화할 수 있다면 어떤 동물을 고를래?",
+    "복권 1등에 당첨되면 제일 먼저 할 일은?",
+    "내 인생이 영화라면 제목은 뭘까?",
+    "초능력 하나를 가질 수 있다면?",
+  ],
+  "우리": [
+    "우리가 처음 만났을 때 첫인상은 어땠어?",
+    "나에 대해 아직 잘 모를 것 같은 사실 하나는?",
+    "우리 둘이 꼭 함께 해보고 싶은 일은?",
+    "내가 해줬던 것 중 가장 기억에 남는 건?",
+    "서로에게 바라는 작은 습관 하나가 있다면?",
+    "우리 관계를 세 단어로 표현한다면?",
+    "같이 다시 가보고 싶은 장소가 있어?",
+  ],
+};
+const CATS = Object.keys(QUESTIONS);
+const ALL = CATS.flatMap(c => QUESTIONS[c].map(q => ({ c, q })));
+const STORE = "today-talk:answers";
+
+const $ = id => document.getElementById(id);
+let cat = "전체";
+let current = null;
+let isToday = true;
+
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
+const hash = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const pool = () => cat === "전체" ? ALL : ALL.filter(x => x.c === cat);
+
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } };
+const store = list => localStorage.setItem(STORE, JSON.stringify(list));
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function show(item, today) {
+  current = item; isToday = today;
+  $("tag").textContent = item.c;
+  $("question").textContent = item.q;
+  $("label").textContent = today ? "오늘의 질문" : "다른 질문";
+  const prev = load().find(a => a.q === item.q);
+  $("answer").value = prev ? prev.a : "";
+  $("saved").textContent = prev ? `${prev.d}에 저장됨` : "";
+}
+
+function pickToday() {
+  const p = pool();
+  show(p[hash(todayKey() + cat) % p.length], true);
+}
+function pickRandom() {
+  const p = pool().filter(x => x.q !== current?.q);
+  show(p[Math.floor(Math.random() * p.length)], false);
+}
+
+function renderChips() {
+  $("chips").innerHTML = "";
+  ["전체", ...CATS].forEach(c => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = c;
+    b.setAttribute("aria-pressed", c === cat);
+    b.onclick = () => { cat = c; renderChips(); pickToday(); };
+    $("chips").appendChild(b);
+  });
+}
+
+function renderHistory() {
+  const list = load();
+  const ul = $("history");
+  ul.innerHTML = "";
+  if (!list.length) { ul.innerHTML = '<li class="empty" style="border:none;background:none;padding:0">아직 저장된 대답이 없어요.</li>'; return; }
+  list.slice().reverse().forEach(a => {
+    const li = document.createElement("li");
+    li.innerHTML = '<div class="q"></div><div class="a"></div><div class="d"></div>';
+    li.querySelector(".q").textContent = a.q;
+    li.querySelector(".a").textContent = a.a;
+    li.querySelector(".d").textContent = a.d;
+    li.style.cursor = "pointer";
+    li.onclick = () => { show({ c: a.c, q: a.q }, false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    ul.appendChild(li);
+  });
+}
+
+$("save").onclick = () => {
+  const text = $("answer").value.trim();
+  let list = load().filter(a => a.q !== current.q);
+  if (text) list.push({ c: current.c, q: current.q, a: text, d: todayKey() });
+  store(list);
+  $("saved").textContent = text ? `${todayKey()}에 저장됨` : "";
+  renderHistory();
+  toast(text ? "저장했어요" : "대답을 지웠어요");
+};
+
+$("share").onclick = async () => {
+  const text = `💬 오늘의 대화\n"${current.q}"`;
+  try {
+    if (navigator.share) await navigator.share({ title: "오늘의 대화", text, url: location.href });
+    else { await navigator.clipboard.writeText(`${text}\n${location.href}`); toast("질문을 복사했어요"); }
+  } catch (e) { if (e.name !== "AbortError") toast("공유하지 못했어요"); }
+};
+
+$("today").onclick = pickToday;
+$("next").onclick = pickRandom;
+
+const d = new Date();
+$("date").textContent = d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
+renderChips();
+pickToday();
+renderHistory();
+</script>
+</body>
+</html>
